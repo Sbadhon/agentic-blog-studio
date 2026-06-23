@@ -1,7 +1,9 @@
 from src.agentic_blog_studio.database import (
     create_article,
+    create_research_source,
     format_article_history,
     list_articles,
+    list_research_sources,
 )
 
 
@@ -54,3 +56,39 @@ def test_create_article_rejects_invalid_status(tmp_path):
 
 def test_format_article_history_handles_empty_list():
     assert "No saved article ideas" in format_article_history([])
+
+
+def test_create_research_source_links_to_article(tmp_path):
+    database_path = tmp_path / "test.db"
+    article_id = create_article(database_path, niche="AI", title="How to use Ollama")
+
+    source_id = create_research_source(
+        database_path=database_path,
+        article_id=article_id,
+        title="Ollama docs",
+        url="https://example.com/ollama",
+        excerpt="Useful source excerpt.",
+    )
+
+    sources = list_research_sources(database_path, article_id=article_id)
+
+    assert source_id == 1
+    assert len(sources) == 1
+    assert sources[0]["title"] == "Ollama docs"
+    assert sources[0]["article_id"] == article_id
+
+
+def test_create_research_source_rejects_missing_article(tmp_path):
+    database_path = tmp_path / "test.db"
+
+    try:
+        create_research_source(
+            database_path=database_path,
+            article_id=999,
+            title="Missing article source",
+            url="https://example.com",
+        )
+    except ValueError as error:
+        assert "Article #999 was not found" in str(error)
+    else:
+        raise AssertionError("Expected ValueError for missing article")
